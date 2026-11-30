@@ -14,7 +14,7 @@ use CaravelPay\Kit\PdoStorage;
  */
 final class Module
 {
-    const VERSION = '1.2.2';
+    const VERSION = '1.2.3';
     const GATEWAY = 'caravelpay';
     const TABLE_PREFIX = 'mod_caravelpay_';
     const PAYGATE_GATEWAYS = array('paygatedottohosted', 'paygatedottocustom');
@@ -46,6 +46,12 @@ final class Module
                 'Options' => FeeMode::labels(),
                 'Default' => FeeMode::SELLER,
                 'Description' => self::e(FeeMode::help()),
+            ),
+            // 1.2.3: test checkouts in the sandbox (no real payment).
+            'testMode' => array(
+                'FriendlyName' => 'Test mode',
+                'Type' => 'yesno',
+                'Description' => self::e('Create test checkouts (no real payment). The payment page shows a test panel instead of payment options: pick paid, underpaid, late or expired, and WHMCS gets the same signed webhooks, marked as test. A test checkout never marks an invoice paid (it is logged and noted "TEST — not paid"). While this is on, only staff logged in to this WHMCS admin area in the same browser see the pay button; clients see a note. Turn it off before taking real payments.'),
             ),
             'fxBuffer' => array(
                 'FriendlyName' => Currency::bufferLabel(),
@@ -110,6 +116,10 @@ final class Module
         }
         $amount = WhmcsLedger::money(isset($params['amount']) ? $params['amount'] : '0');
         $gateway = self::gateway($params);
+        // Test mode (1.2.3): only staff see the button, so a client never reaches a test checkout.
+        if ($gateway->testMode() && !self::isStaff()) {
+            return '<p class="caravelpay-note">' . self::e('This payment method is not available yet.') . '</p>';
+        }
         // A US dollar form is signed exactly as before; another currency is part of what is signed.
         $signature = $gateway->linkSignature(Currency::USD === $currency ? array($invoiceId, $amount, $invoice->nativeAmount) : array($invoiceId, $amount, $invoice->nativeAmount, $currency));
         $invoice->usdAmount = Currency::USD === $currency ? $amount : '';
@@ -122,6 +132,7 @@ final class Module
             . '<input type="hidden" name="native" value="' . self::e($invoice->nativeAmount) . '">'
             . (Currency::USD === $currency ? '' : '<input type="hidden" name="cur" value="' . self::e($currency) . '">')
             . '<input type="hidden" name="sig" value="' . self::e($signature) . '">'
+            . ($gateway->testMode() ? '<p class="caravelpay-note caravelpay-test"><strong>' . self::e('TEST MODE: no real payment.') . '</strong> ' . self::e('Shown to staff only.') . '</p>' : '')
             . '<button type="submit" class="btn btn-success">' . self::e($label) . '</button>'
             . '<p class="caravelpay-note"><small>' . self::e('Card, Apple Pay, Google Pay or USDC. You\'ll be sent to a secure hosted checkout.') . '</small></p>'
             . ('' !== $notice ? '<p class="caravelpay-note caravelpay-currency"><small>' . self::e($notice) . '</small></p>' : '')
@@ -156,6 +167,9 @@ final class Module
         $gateway = self::gateway($vars);
         if (!Currency::isSupported($currency) || !$gateway->checkLinkSignature(Currency::USD === $currency ? array($invoiceId, $amount, $native) : array($invoiceId, $amount, $native, $currency), $signature)) {
             return self::page(400, 'This payment link is not valid. Please open the invoice again.', $back);
+        }
+        if ($gateway->testMode() && !self::isStaff()) {
+            return self::page(403, 'This payment method is not available yet.', $back);
         }
         $ledger = new WhmcsLedger(self::pdo());
         $invoice = $ledger->invoice($invoiceId);
@@ -221,6 +235,8 @@ final class Module
             // Who pays the fees: the saved dropdown value; anything else (or nothing saved yet) is the default.
             'fee_mode' => isset($params['feeMode']) ? (string) $params['feeMode'] : FeeMode::SELLER,
             'fx_buffer' => isset($params['fxBuffer']) ? (string) $params['fxBuffer'] : '0',
+            // Test mode: WHMCS saves a ticked yesno box as "on".
+            'test_mode' => isset($params['testMode']) && in_array((string) $params['testMode'], array('on', 'yes', '1'), true),
             'site_url' => $system,
             'callback_url' => $system . 'modules/gateways/callback/caravelpay.php',
         );
@@ -287,6 +303,17 @@ final class Module
     }
 
     /** Connection status for the settings page. Never shows the secret. */
+    /**
+     * Test mode: a WHMCS admin is logged in in this browser (WHMCS keeps the admin's id in the shared session).
+     */
+    public static function isStaff(): bool
+    {
+        if (defined('CARAVEL_PAY_TESTING') && isset($GLOBALS['caravel_staff'])) {
+            return (bool) $GLOBALS['caravel_staff'];
+        }
+        return isset($_SESSION['adminid']) && (int) $_SESSION['adminid'] > 0;
+    }
+
     private static function statusHtml(): string
     {
         $lines = array('Your Polygon address (0x…). Every payout is sent here, minus the 2% Caravel fee. WHMCS connects to Caravel Pay automatically on the first invoice payment; a new wallet gets new API keys.');
@@ -297,6 +324,9 @@ final class Module
                 $lines[] = '<strong style="color:#b91c1c">Invalid payout wallet:</strong> ' . self::e('Enter your Polygon payout wallet: 0x followed by 40 hexadecimal characters.');
             }
             $summary = self::gateway(is_array($vars) ? $vars : array('systemurl' => ''))->summary();
+            if (isset($vars['testMode']) && in_array((string) $vars['testMode'], array('on', 'yes', '1'), true)) {
+                $lines[] = '<strong style="color:#b45309">Test mode is on:</strong> ' . self::e('checkouts are test checkouts with no real payment, and only staff see the pay button.');
+            }
             if ($summary['connected']) {
                 $lines[] = '<strong>Connected</strong> as ' . self::e($summary['merchant_id']) . ' for ' . self::e($summary['payout_address'])
                     . ($summary['matches'] ? '.' : '. The wallet or System URL changed: the module connects again on the next payment.');

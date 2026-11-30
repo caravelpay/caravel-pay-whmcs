@@ -48,6 +48,10 @@ A payment for an invoice that is already paid or cancelled is never added automa
 
 Renewal invoices are paid the same way: the client pays each one from the invoice. There are no automatic card charges.
 
+## Test mode
+
+From version 1.2.3: turn on **Test mode** to create test checkouts with no real payment. The payment page shows a test panel instead of payment options (pay in full, pay part, pay after expiry, let it expire), and the same signed webhooks arrive, marked as test. A test checkout never marks an order or invoice paid: it is noted "TEST — not paid". While test mode is on, only staff logged in to this WHMCS admin area in the same browser see the pay button; clients see a note. Turn it off before taking real payments. See https://caravelpay.app/docs/test-mode
+
 ## Switching from PayGate
 
 The PayGate WHMCS modules (`paygatedottohosted`, `paygatedottocustom`) can stay active while you switch:
