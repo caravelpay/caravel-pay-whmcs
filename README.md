@@ -2,7 +2,7 @@
 
 - Docs: <https://caravelpay.app/docs/integrations#whmcs>
 - Download and checksums: <https://caravelpay.app/plugins/#whmcs>
-- Status: beta. It passes our tests against a stand-in of the platform and has not yet run on a production install. Tell us if anything looks off.
+- Status: beta. It passes our tests against a stand-in of the platform and already takes real payments on live WHMCS installs. Tell us if anything looks off.
 - Questions: [hello@caravelpay.app](mailto:hello@caravelpay.app)
 
 Accept card, Apple Pay, Google Pay and USDC on WHMCS invoices. Each payment goes to your own Polygon wallet, minus the 2% Caravel fee, in the token the buyer paid with (card payments arrive as USDC).
@@ -57,7 +57,8 @@ From version 1.2.3: turn on **Test mode** to create test checkouts with no real 
 The PayGate WHMCS modules (`paygatedottohosted`, `paygatedottocustom`) can stay active while you switch:
 
 1. Install and activate Caravel Pay as above. If a PayGate gateway is configured, the Caravel Pay settings page shows the Polygon wallet PayGate pays out to, so you can paste the same one. Nothing is copied or changed automatically.
-2. Check the result with a small real invoice: there is no test mode.
+2. Try it with Test mode on (see Test mode above), then check the result with a small real invoice: about $30 by card
+   (several card providers refuse smaller amounts), or $1 from a crypto wallet.
 3. Make Caravel Pay the default gateway (drag it to the top under Payment Gateways). When you later deactivate a PayGate gateway, WHMCS asks which gateway its clients and invoices should move to: choose Caravel Pay.
 
 Differences to expect: there is no "fees tolerance" setting, because a short payment is reported as `underpaid` and never marks the invoice paid. Payouts are on Polygon in the token the buyer used, minus the 2% Caravel fee.
