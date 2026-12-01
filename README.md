@@ -2,7 +2,7 @@
 
 - Docs: <https://caravelpay.app/docs/integrations#whmcs>
 - Download and checksums: <https://caravelpay.app/plugins/#whmcs>
-- Status: beta. It passes our tests against a stand-in of the platform and already takes real payments on live WHMCS installs. Tell us if anything looks off.
+- Status: out of beta: it takes real payments on live WHMCS installs. Tell us if anything looks off.
 - Questions: [hello@caravelpay.app](mailto:hello@caravelpay.app)
 
 Accept card, Apple Pay, Google Pay and USDC on WHMCS invoices. Each payment goes to your own Polygon wallet, minus the 2% Caravel fee, in the token the buyer paid with (card payments arrive as USDC).
